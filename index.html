@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>하이 & 로우 게임 (5~50 배팅)</title>
+  <title>하이 & 로우 게임</title>
   <style>
     body {
       font-family: 'Malgun Gothic', sans-serif;
@@ -24,13 +24,18 @@
       width: 340px;
     }
     .stats {
-      font-size: 16px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 15px;
       color: #a2a8d3;
       margin-bottom: 10px;
+      background-color: #0f3460;
+      padding: 10px 15px;
+      border-radius: 8px;
     }
     .stats strong {
       color: #ffd700;
-      font-size: 20px;
+      font-size: 18px;
     }
     .streak-info {
       font-size: 13px;
@@ -118,16 +123,16 @@
 
 <div class="game-box">
   <div class="stats">
-    현재 누적 배당: <strong id="current-pot">0</strong>
+    <span>보유 점수(최대 50): <strong id="total-score">50</strong></span>
+    <span>누적 배당: <strong id="current-pot">0</strong></span>
   </div>
   <div class="streak-info">
     현재 <strong id="streak-count">0</strong>연승 (다음 성공 시 <strong id="next-mult">1.2</strong>배)
   </div>
 
-  <!-- 배팅 금액 입력 영역 (5~50) -->
   <div class="bet-control">
-    <input type="number" id="bet-input" value="10" min="5" max="50" placeholder="5~50 입력">
-    <button class="btn-small" id="btn-max" onclick="setMaxBet()">최대(50)</button>
+    <input type="number" id="bet-input" value="5" min="5" max="50" placeholder="5~50">
+    <button class="btn-small" id="btn-allin" onclick="setAllIn()">올인</button>
     <button class="btn-start" id="btn-start" onclick="startRound()">배팅 시작</button>
   </div>
 
@@ -143,6 +148,10 @@
 </div>
 
 <script>
+  const MAX_SCORE = 50; // 보유 점수 최대 한도
+  const MIN_BET = 5;    // 최소 배팅 금액
+
+  let totalScore = MAX_SCORE;
   let currentPot = 0;
   let streak = 0;
   let currentNumber = 0;
@@ -150,13 +159,14 @@
   let resetTimer = null;
 
   const cardEl = document.getElementById('card-number');
+  const totalEl = document.getElementById('total-score');
   const potEl = document.getElementById('current-pot');
   const streakEl = document.getElementById('streak-count');
   const nextMultEl = document.getElementById('next-mult');
   const msgEl = document.getElementById('message');
 
   const betInput = document.getElementById('bet-input');
-  const btnMax = document.getElementById('btn-max');
+  const btnAllin = document.getElementById('btn-allin');
   const btnStart = document.getElementById('btn-start');
   const btnHigh = document.getElementById('btn-high');
   const btnLow = document.getElementById('btn-low');
@@ -166,24 +176,30 @@
   updateUI();
 
   function getRandomNumber() {
-    return Math.floor(Math.random() * 10) + 1; // 1 ~ 10 사이 숫자
+    return Math.floor(Math.random() * 10) + 1;
   }
 
-  function setMaxBet() {
-    if (!isPlaying) {
-      betInput.value = 50;
+  function setAllIn() {
+    if (!isPlaying && totalScore >= MIN_BET) {
+      betInput.value = Math.floor(totalScore);
     }
   }
 
   function startRound() {
-    const bet = parseInt(betInput.value, 10);
+    const bet = Number(betInput.value);
 
-    if (isNaN(bet) || bet < 5 || bet > 50) {
+    if (isNaN(bet) || bet < MIN_BET || bet > MAX_SCORE) {
       msgEl.style.color = '#e94560';
-      msgEl.textContent = '배팅 금액은 5에서 50 사이만 가능합니다.';
+      msgEl.textContent = `배팅은 ${MIN_BET}에서 ${MAX_SCORE} 사이만 가능합니다.`;
+      return;
+    }
+    if (bet > totalScore) {
+      msgEl.style.color = '#e94560';
+      msgEl.textContent = '보유 점수보다 많이 배팅할 수 없습니다.';
       return;
     }
 
+    totalScore = Number((totalScore - bet).toFixed(1));
     currentPot = bet;
     streak = 0;
     isPlaying = true;
@@ -213,16 +229,16 @@
 
     if (isWin) {
       streak++;
-      // 1연승 1.2배, 2연승 1.4배, 3연승 1.6배...
+      // 1연승 = 1.2배, 2연승 = 1.4배, 3연승 = 1.6배...
       let multiplier = Number((1 + streak * 0.2).toFixed(1));
-      currentPot = Math.round(currentPot * multiplier);
+      currentPot = Number((currentPot * multiplier).toFixed(1));
       
       msgEl.style.color = '#4ecca3';
       msgEl.textContent = `${streak}연승! 배당이 ${multiplier}배 올랐습니다!`;
       btnStop.disabled = false;
     } else {
       msgEl.style.color = '#e94560';
-      msgEl.textContent = '실패! 배팅한 금액을 모두 잃었습니다.';
+      msgEl.textContent = '실패! 배팅한 점수를 모두 잃었습니다.';
       endRound();
     }
     updateUI();
@@ -231,8 +247,16 @@
   function cashOut() {
     if (!isPlaying || streak === 0) return;
 
+    // 보유 점수가 최대 한도(50)를 넘지 않도록 제한
+    totalScore = Math.min(MAX_SCORE, Number((totalScore + currentPot).toFixed(1)));
+    
     msgEl.style.color = '#ffd700';
-    msgEl.textContent = `성공! 최종 ${currentPot} 획득! 다시 배팅하세요.`;
+    if (totalScore >= MAX_SCORE) {
+      msgEl.textContent = `최대 점수(50점) 달성! 다시 배팅하세요.`;
+    } else {
+      msgEl.textContent = `${currentPot}점 획득! (현재 보유: ${totalScore}점)`;
+    }
+    
     endRound();
     updateUI();
   }
@@ -242,14 +266,24 @@
     currentPot = 0;
     streak = 0;
     toggleControls();
+
+    // 보유 점수가 최소 배팅(5점) 미만이면 진행 불가 처리
+    if (totalScore < MIN_BET) {
+      msgEl.style.color = '#e94560';
+      msgEl.textContent = '점수 부족(5점 미만)! 게임 끝내기를 누르세요.';
+      betInput.disabled = true;
+      btnAllin.disabled = true;
+      btnStart.disabled = true;
+    } else if (Number(betInput.value) > totalScore) {
+      betInput.value = Math.floor(totalScore);
+    }
   }
 
-  // 게임 끝내기 및 2초 뒤 전체 초기화
   function quitGame() {
     isPlaying = false;
     
     betInput.disabled = true;
-    btnMax.disabled = true;
+    btnAllin.disabled = true;
     btnStart.disabled = true;
     btnHigh.disabled = true;
     btnLow.disabled = true;
@@ -257,15 +291,16 @@
     btnQuit.disabled = true;
 
     msgEl.style.color = '#ffd700';
-    msgEl.textContent = '게임을 종료합니다. 2초 뒤 초기화됩니다...';
+    msgEl.textContent = `최종 ${totalScore}점으로 종료! 2초 뒤 초기화됩니다...`;
 
     clearTimeout(resetTimer);
     resetTimer = setTimeout(() => {
+      totalScore = MAX_SCORE;
       currentPot = 0;
       streak = 0;
       currentNumber = 0;
 
-      betInput.value = 10;
+      betInput.value = MIN_BET;
       cardEl.textContent = '?';
       msgEl.style.color = '#ffd700';
       msgEl.textContent = '초기화 완료! 5 ~ 50 사이 금액을 입력하세요.';
@@ -278,7 +313,7 @@
 
   function toggleControls() {
     betInput.disabled = isPlaying;
-    btnMax.disabled = isPlaying;
+    btnAllin.disabled = isPlaying;
     btnStart.disabled = isPlaying;
 
     btnHigh.disabled = !isPlaying;
@@ -287,6 +322,7 @@
   }
 
   function updateUI() {
+    totalEl.textContent = totalScore;
     potEl.textContent = currentPot;
     streakEl.textContent = streak;
     nextMultEl.textContent = (1 + (streak + 1) * 0.2).toFixed(1);
