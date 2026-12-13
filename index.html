@@ -123,7 +123,7 @@
 
 <div class="game-box">
   <div class="stats">
-    <span>보유 점수(최대 50): <strong id="total-score">50</strong></span>
+    <span>보유 점수: <strong id="total-score">50</strong></span>
     <span>누적 배당: <strong id="current-pot">0</strong></span>
   </div>
   <div class="streak-info">
@@ -132,7 +132,7 @@
 
   <div class="bet-control">
     <input type="number" id="bet-input" value="5" min="5" max="50" placeholder="5~50">
-    <button class="btn-small" id="btn-allin" onclick="setAllIn()">올인</button>
+    <button class="btn-small" id="btn-allin" onclick="setMaxBet()">최대(50)</button>
     <button class="btn-start" id="btn-start" onclick="startRound()">배팅 시작</button>
   </div>
 
@@ -144,14 +144,15 @@
     <button class="btn-low" id="btn-low" onclick="guess('low')" disabled>LOW ▼</button>
   </div>
   <button class="btn-stop" id="btn-stop" onclick="cashOut()" disabled>점수 챙기기 (STOP)</button>
-  <button class="btn-quit" id="btn-quit" onclick="quitGame()">게임 끝내기 (초기화)</button>
+  <button class="btn-quit" id="btn-quit" onclick="quitGame()">게임 끝내기 (점수 50으로 초기화)</button>
 </div>
 
 <script>
-  const MAX_SCORE = 50; // 보유 점수 최대 한도
-  const MIN_BET = 5;    // 최소 배팅 금액
+  const INITIAL_SCORE = 50; // 시작 및 초기화 시 기본 점수
+  const MIN_BET = 5;        // 최소 배팅 금액
+  const MAX_BET = 50;       // 1회 최대 배팅 금액
 
-  let totalScore = MAX_SCORE;
+  let totalScore = INITIAL_SCORE;
   let currentPot = 0;
   let streak = 0;
   let currentNumber = 0;
@@ -179,18 +180,18 @@
     return Math.floor(Math.random() * 10) + 1;
   }
 
-  function setAllIn() {
+  function setMaxBet() {
     if (!isPlaying && totalScore >= MIN_BET) {
-      betInput.value = Math.floor(totalScore);
+      betInput.value = Math.min(MAX_BET, Math.floor(totalScore));
     }
   }
 
   function startRound() {
     const bet = Number(betInput.value);
 
-    if (isNaN(bet) || bet < MIN_BET || bet > MAX_SCORE) {
+    if (isNaN(bet) || bet < MIN_BET || bet > MAX_BET) {
       msgEl.style.color = '#e94560';
-      msgEl.textContent = `배팅은 ${MIN_BET}에서 ${MAX_SCORE} 사이만 가능합니다.`;
+      msgEl.textContent = `배팅은 ${MIN_BET}에서 ${MAX_BET} 사이만 가능합니다.`;
       return;
     }
     if (bet > totalScore) {
@@ -247,15 +248,9 @@
   function cashOut() {
     if (!isPlaying || streak === 0) return;
 
-    // 보유 점수가 최대 한도(50)를 넘지 않도록 제한
-    totalScore = Math.min(MAX_SCORE, Number((totalScore + currentPot).toFixed(1)));
-    
+    totalScore = Number((totalScore + currentPot).toFixed(1));
     msgEl.style.color = '#ffd700';
-    if (totalScore >= MAX_SCORE) {
-      msgEl.textContent = `최대 점수(50점) 달성! 다시 배팅하세요.`;
-    } else {
-      msgEl.textContent = `${currentPot}점 획득! (현재 보유: ${totalScore}점)`;
-    }
+    msgEl.textContent = `${currentPot}점 획득! (현재 보유: ${totalScore}점)`;
     
     endRound();
     updateUI();
@@ -267,7 +262,6 @@
     streak = 0;
     toggleControls();
 
-    // 보유 점수가 최소 배팅(5점) 미만이면 진행 불가 처리
     if (totalScore < MIN_BET) {
       msgEl.style.color = '#e94560';
       msgEl.textContent = '점수 부족(5점 미만)! 게임 끝내기를 누르세요.';
@@ -279,6 +273,7 @@
     }
   }
 
+  // 게임 끝내기 클릭 시 2초 뒤 점수를 50으로 초기화
   function quitGame() {
     isPlaying = false;
     
@@ -291,11 +286,11 @@
     btnQuit.disabled = true;
 
     msgEl.style.color = '#ffd700';
-    msgEl.textContent = `최종 ${totalScore}점으로 종료! 2초 뒤 초기화됩니다...`;
+    msgEl.textContent = `최종 ${totalScore}점으로 종료! 2초 뒤 50점으로 초기화됩니다...`;
 
     clearTimeout(resetTimer);
     resetTimer = setTimeout(() => {
-      totalScore = MAX_SCORE;
+      totalScore = INITIAL_SCORE; // 보유 점수를 정확히 50으로 초기화
       currentPot = 0;
       streak = 0;
       currentNumber = 0;
@@ -303,7 +298,7 @@
       betInput.value = MIN_BET;
       cardEl.textContent = '?';
       msgEl.style.color = '#ffd700';
-      msgEl.textContent = '초기화 완료! 5 ~ 50 사이 금액을 입력하세요.';
+      msgEl.textContent = '50점으로 초기화 완료! 배팅 금액을 입력하세요.';
 
       btnQuit.disabled = false;
       toggleControls();
